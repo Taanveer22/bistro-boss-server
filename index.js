@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import { MongoClient, ObjectId } from "mongodb";
 import dotenv from "dotenv";
+import jwt from "jsonwebtoken";
 
 // ===== STEP 2: Read the .env file =====
 dotenv.config();
@@ -14,6 +15,15 @@ const port = process.env.PORT || 5000;
 // ===== STEP 4: Middlewares =====
 app.use(express.json());
 app.use(cors());
+const verifyToken = (req, res, next) => {
+  console.log("inside verify token", req.headers);
+  if (!req.headers.authorization) {
+    return res.status(401).send({ message: "forbidden access" });
+  }
+  const token = req.headers.authorization.split(" ")[1];
+  console.log("token", token);
+  next();
+};
 
 // ===== STEP 5: Set up the database connection =====
 const client = new MongoClient(
@@ -49,8 +59,17 @@ app.get("/", (req, res) => {
   res.send("Bistro boss server is running!");
 });
 
+// JWT SESSION
+app.post("/jwt/login", async (req, res) => {
+  const payloadUser = req.body;
+  const token = jwt.sign(payloadUser, process.env.ACCESS_TOKEN_SECRET, {
+    expiresIn: "1d",
+  });
+  res.send({ token });
+});
+
 // USERS COLLECTION
-app.get("/users", async (req, res) => {
+app.get("/users", verifyToken, async (req, res) => {
   try {
     const result = await usersCollection.find().toArray();
     res.send(result);
