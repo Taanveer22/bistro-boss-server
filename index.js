@@ -15,14 +15,23 @@ const port = process.env.PORT || 5000;
 // ===== STEP 4: Middlewares =====
 app.use(express.json());
 app.use(cors());
+
 const verifyToken = (req, res, next) => {
   console.log("inside verify token", req.headers);
   if (!req.headers.authorization) {
     return res.status(401).send({ message: "forbidden access" });
   }
+
   const token = req.headers.authorization.split(" ")[1];
-  console.log("token", token);
-  next();
+  console.log("inside verify token", token);
+
+  jwt.verify(token, process.env.ACCESS_TOKEN_SECRET, (error, decoded) => {
+    if (error) {
+      return res.status(401).send({ message: "forbidden access" });
+    }
+    req.decoded = decoded;
+    next();
+  });
 };
 
 // ===== STEP 5: Set up the database connection =====
@@ -68,7 +77,7 @@ app.post("/jwt/login", async (req, res) => {
   res.send({ token });
 });
 
-// USERS COLLECTION
+// NORMAL USERS COLLECTION
 app.get("/users", verifyToken, async (req, res) => {
   try {
     const result = await usersCollection.find().toArray();
@@ -96,6 +105,36 @@ app.post("/users", async (req, res) => {
   }
 });
 
+app.delete("/users/:id", async (req, res) => {
+  try {
+    const filter = { _id: new ObjectId(req.params.id) };
+    const result = await usersCollection.deleteOne(filter);
+    res.send(result);
+  } catch (error) {
+    console.log("Error deleting users data :", error);
+    res.status(500).send({ message: "users data delete problem" });
+  }
+});
+
+// ADMIN USERS COLLECTION
+app.get("/users/admin/:email", verifyToken, async (req, res) => {
+  try {
+    if (req.params.email !== req.decoded.email) {
+      return res.status(403).send({ message: "unauthorized access" });
+    }
+    const query = { email: req.params.email };
+    const user = await usersCollection.findOne(query);
+    let admin = false;
+    if (user) {
+      admin = user?.role === "admin";
+    }
+    res.send({ admin });
+  } catch (error) {
+    console.log("Error getting admin users data :", error);
+    res.status(500).send({ message: "users admin data get problem" });
+  }
+});
+
 app.patch("/users/admin/:id", async (req, res) => {
   try {
     const filter = { _id: new ObjectId(req.params.id) };
@@ -107,19 +146,8 @@ app.patch("/users/admin/:id", async (req, res) => {
     const result = await usersCollection.updateOne(filter, updateDoc);
     res.send(result);
   } catch (error) {
-    console.log("Error patching users data :", error);
-    res.status(500).send({ message: "users data patch problem" });
-  }
-});
-
-app.delete("/users/:id", async (req, res) => {
-  try {
-    const filter = { _id: new ObjectId(req.params.id) };
-    const result = await usersCollection.deleteOne(filter);
-    res.send(result);
-  } catch (error) {
-    console.log("Error deleting users data :", error);
-    res.status(500).send({ message: "users data delete problem" });
+    console.log("Error patching admin users data :", error);
+    res.status(500).send({ message: "users admin data patch problem" });
   }
 });
 
