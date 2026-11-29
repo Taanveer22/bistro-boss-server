@@ -182,6 +182,17 @@ app.post("/menus", verifyToken, verifyAdmin, async (req, res) => {
   }
 });
 
+app.delete("/menus/:id", verifyToken, verifyAdmin, async (req, res) => {
+  try {
+    const query = { _id: new ObjectId(req.params.id) };
+    const result = await menusCollection.deleteOne(query);
+    res.send(result);
+  } catch (error) {
+    console.log("Error deleting menus data :", error);
+    res.status(500).send({ message: "menus data delete problem" });
+  }
+});
+
 // REVIEWS COLLECTION
 app.get("/reviews", async (req, res) => {
   try {
