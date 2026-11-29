@@ -19,7 +19,7 @@ app.use(cors());
 const verifyToken = (req, res, next) => {
   console.log("inside verify token", req.headers);
   if (!req.headers.authorization) {
-    return res.status(401).send({ message: "forbidden access" });
+    return res.status(401).send({ message: "unauthorized access" });
   }
 
   const token = req.headers.authorization.split(" ")[1];
@@ -27,11 +27,21 @@ const verifyToken = (req, res, next) => {
 
   jwt.verify(token, process.env.ACCESS_TOKEN_SECRET, (error, decoded) => {
     if (error) {
-      return res.status(401).send({ message: "forbidden access" });
+      return res.status(401).send({ message: "unauthorized access" });
     }
     req.decoded = decoded;
     next();
   });
+};
+
+const verifyAdmin = async (req, res, next) => {
+  const query = { email: req.decoded.email };
+  const user = await usersCollection.findOne(query);
+  const isAdmin = user?.role === "admin";
+  if (!isAdmin) {
+    return res.status(403).send({ message: "forbidden access" });
+  }
+  next();
 };
 
 // ===== STEP 5: Set up the database connection =====
@@ -78,7 +88,7 @@ app.post("/jwt/login", async (req, res) => {
 });
 
 // NORMAL USERS COLLECTION
-app.get("/users", verifyToken, async (req, res) => {
+app.get("/users", verifyToken, verifyAdmin, async (req, res) => {
   try {
     const result = await usersCollection.find().toArray();
     res.send(result);
@@ -95,7 +105,6 @@ app.post("/users", async (req, res) => {
     if (existingUser) {
       return res.send({ message: "user already exist", userId: null });
     }
-
     const userDoc = req.body;
     const result = await usersCollection.insertOne(userDoc);
     res.send(result);
@@ -120,7 +129,7 @@ app.delete("/users/:id", async (req, res) => {
 app.get("/users/admin/:email", verifyToken, async (req, res) => {
   try {
     if (req.params.email !== req.decoded.email) {
-      return res.status(403).send({ message: "unauthorized access" });
+      return res.status(403).send({ message: "forbidden access" });
     }
     const query = { email: req.params.email };
     const user = await usersCollection.findOne(query);
@@ -135,7 +144,7 @@ app.get("/users/admin/:email", verifyToken, async (req, res) => {
   }
 });
 
-app.patch("/users/admin/:id", async (req, res) => {
+app.patch("/users/admin/:id", verifyToken, verifyAdmin, async (req, res) => {
   try {
     const filter = { _id: new ObjectId(req.params.id) };
     const updateDoc = {
@@ -159,6 +168,17 @@ app.get("/menus", async (req, res) => {
   } catch (error) {
     console.log("Error getting menus data :", error);
     res.status(500).send({ message: "menus data get problem" });
+  }
+});
+
+app.post("/menus", verifyToken, verifyAdmin, async (req, res) => {
+  try {
+    const menuItem = req.body;
+    const result = await menusCollection.insertOne(menuItem);
+    res.send(result);
+  } catch (error) {
+    console.log("Error posting menus data :", error);
+    res.status(500).send({ message: "menus data post problem" });
   }
 });
 
