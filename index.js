@@ -78,7 +78,7 @@ app.get("/", (req, res) => {
   res.send("Bistro boss server is running!");
 });
 
-// JWT SESSION
+// ***JWT SESSION
 app.post("/jwt/login", async (req, res) => {
   const payloadUser = req.body;
   const token = jwt.sign(payloadUser, process.env.ACCESS_TOKEN_SECRET, {
@@ -87,7 +87,7 @@ app.post("/jwt/login", async (req, res) => {
   res.send({ token });
 });
 
-// NORMAL USERS COLLECTION
+// ***NORMAL USERS COLLECTION
 app.get("/users", verifyToken, verifyAdmin, async (req, res) => {
   try {
     const result = await usersCollection.find().toArray();
@@ -125,7 +125,7 @@ app.delete("/users/:id", async (req, res) => {
   }
 });
 
-// ADMIN USERS COLLECTION
+// ***ADMIN USERS COLLECTION
 app.get("/users/admin/:email", verifyToken, async (req, res) => {
   try {
     if (req.params.email !== req.decoded.email) {
@@ -160,7 +160,7 @@ app.patch("/users/admin/:id", verifyToken, verifyAdmin, async (req, res) => {
   }
 });
 
-// MENUS COLLECTION
+// ***MENUS COLLECTION
 app.get("/menus", async (req, res) => {
   try {
     const menusData = await menusCollection.find().toArray();
@@ -193,6 +193,27 @@ app.post("/menus", verifyToken, verifyAdmin, async (req, res) => {
   }
 });
 
+app.patch("/menus/:id", async (req, res) => {
+  try {
+    const menuItem = req.body;
+    const query = { _id: new ObjectId(req.params.id) };
+    const updateDoc = {
+      $set: {
+        name: menuItem.name,
+        price: menuItem.price,
+        recipe: menuItem.recipe,
+        category: menuItem.category,
+        image: menuItem.image,
+      },
+    };
+    const result = await menusCollection.updateOne(query, updateDoc);
+    res.send(result);
+  } catch (error) {
+    console.log("Error updating menus data :", error);
+    res.status(500).send({ message: "menus data update problem" });
+  }
+});
+
 app.delete("/menus/:id", verifyToken, verifyAdmin, async (req, res) => {
   try {
     const query = { _id: new ObjectId(req.params.id) };
@@ -204,7 +225,7 @@ app.delete("/menus/:id", verifyToken, verifyAdmin, async (req, res) => {
   }
 });
 
-// REVIEWS COLLECTION
+// ***REVIEWS COLLECTION
 app.get("/reviews", async (req, res) => {
   try {
     const reviewsData = await reviewsCollection.find().toArray();
@@ -215,7 +236,7 @@ app.get("/reviews", async (req, res) => {
   }
 });
 
-// CARTS COLLECTION
+// ***CARTS COLLECTION
 app.get("/carts", async (req, res) => {
   try {
     // "?email=" have to match req.query.email
