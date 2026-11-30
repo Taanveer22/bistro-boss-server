@@ -116,8 +116,8 @@ app.post("/users", async (req, res) => {
 
 app.delete("/users/:id", async (req, res) => {
   try {
-    const filter = { _id: new ObjectId(req.params.id) };
-    const result = await usersCollection.deleteOne(filter);
+    const query = { _id: new ObjectId(req.params.id) };
+    const result = await usersCollection.deleteOne(query);
     res.send(result);
   } catch (error) {
     console.log("Error deleting users data :", error);
@@ -146,13 +146,13 @@ app.get("/users/admin/:email", verifyToken, async (req, res) => {
 
 app.patch("/users/admin/:id", verifyToken, verifyAdmin, async (req, res) => {
   try {
-    const filter = { _id: new ObjectId(req.params.id) };
+    const query = { _id: new ObjectId(req.params.id) };
     const updateDoc = {
       $set: {
         role: "admin",
       },
     };
-    const result = await usersCollection.updateOne(filter, updateDoc);
+    const result = await usersCollection.updateOne(query, updateDoc);
     res.send(result);
   } catch (error) {
     console.log("Error patching admin users data :", error);
@@ -168,6 +168,17 @@ app.get("/menus", async (req, res) => {
   } catch (error) {
     console.log("Error getting menus data :", error);
     res.status(500).send({ message: "menus data get problem" });
+  }
+});
+
+app.get("/menus/:id", async (req, res) => {
+  try {
+    const query = { _id: new ObjectId(req.params.id) };
+    const result = await menusCollection.findOne(query);
+    res.send(result);
+  } catch (error) {
+    console.log("Error getting single menu data :", error);
+    res.status(500).send({ message: "single menu data get problem" });
   }
 });
 
@@ -230,8 +241,8 @@ app.post("/carts", async (req, res) => {
 
 app.delete("/carts/:id", async (req, res) => {
   try {
-    const filter = { _id: new ObjectId(req.params.id) };
-    const result = await cartsCollection.deleteOne(filter);
+    const query = { _id: new ObjectId(req.params.id) };
+    const result = await cartsCollection.deleteOne(query);
     res.send(result);
   } catch (error) {
     console.log("Error deleting carts data :", error);
