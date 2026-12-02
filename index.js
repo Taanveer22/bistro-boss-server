@@ -4,6 +4,7 @@ import cors from "cors";
 import { MongoClient, ObjectId } from "mongodb";
 import dotenv from "dotenv";
 import jwt from "jsonwebtoken";
+import Stripe from "stripe";
 
 // ===== STEP 2: Read the .env file =====
 dotenv.config();
@@ -11,6 +12,7 @@ dotenv.config();
 // ===== STEP 3: Create the server =====
 const app = express();
 const port = process.env.PORT || 5000;
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 // ===== STEP 4: Middlewares =====
 app.use(express.json());
@@ -268,6 +270,23 @@ app.delete("/carts/:id", async (req, res) => {
   } catch (error) {
     console.log("Error deleting carts data :", error);
     res.status(500).send({ message: "carts data delete problem" });
+  }
+});
+
+// ***STRIPE PAYMENT INTENT
+app.post("/create-payment-intent", async (req, res) => {
+  try {
+    const { price } = req.body;
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount: parseInt(price * 100),
+      currency: "usd",
+    });
+    res.send({
+      clientSecret: paymentIntent.client_secret,
+    });
+  } catch (error) {
+    console.log("Error posting payment intent data :", error);
+    res.status(500).send({ message: "payment intent post problem" });
   }
 });
 
