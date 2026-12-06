@@ -57,6 +57,7 @@ let usersCollection = database.collection("users");
 let menusCollection = database.collection("menus");
 let reviewsCollection = database.collection("reviews");
 let cartsCollection = database.collection("carts");
+let paymentsCollection = database.collection("payments");
 
 // ===== STEP 6: Function to CONNECT to the database =====
 async function connectToMongoDB() {
@@ -273,7 +274,7 @@ app.delete("/carts/:id", async (req, res) => {
   }
 });
 
-// ***STRIPE PAYMENT INTENT
+// ***STRIPE PAYMENT API
 app.post("/create-payment-intent", async (req, res) => {
   try {
     const { price } = req.body;
@@ -284,6 +285,25 @@ app.post("/create-payment-intent", async (req, res) => {
     res.send({
       clientSecret: paymentIntent.client_secret,
     });
+  } catch (error) {
+    console.log("Error posting payment intent data :", error);
+    res.status(500).send({ message: "payment intent post problem" });
+  }
+});
+
+app.post("/payments", async (req, res) => {
+  try {
+    const payment = req.body;
+    const paymentResult = await paymentsCollection.insertOne(payment);
+    // carefully delete each item from the cart
+    console.log("payment info", payment);
+    const query = {
+      _id: {
+        $in: payment.cartIds.map((id) => new ObjectId(id)),
+      },
+    };
+    const deleteResult = await paymentsCollection.deleteMany(query);
+    res.send({ paymentResult, deleteResult });
   } catch (error) {
     console.log("Error posting payment intent data :", error);
     res.status(500).send({ message: "payment intent post problem" });
