@@ -242,8 +242,8 @@ app.get("/reviews", async (req, res) => {
 // ***CARTS COLLECTION
 app.get("/carts", async (req, res) => {
   try {
-    // "?email=" have to match req.query.email
-    const query = { customerEmail: req.query.email };
+    // "?email=" have to match with req.query.email
+    const query = { email: req.query.email };
     const cartsData = await cartsCollection.find(query).toArray();
     res.send(cartsData);
   } catch (error) {
@@ -275,6 +275,20 @@ app.delete("/carts/:id", async (req, res) => {
 });
 
 // ***STRIPE PAYMENT API
+app.get("/payments/:email", verifyToken, async (req, res) => {
+  try {
+    const query = { email: req.params.email };
+    if (req.params.email !== req.decoded.email) {
+      return res.status(403).send({ message: "unauthorized access" });
+    }
+    const result = await paymentsCollection.find(query).toArray();
+    res.send(result);
+  } catch (error) {
+    console.log("Error getting history payment intent data :", error);
+    res.status(500).send({ message: "payment history get problem" });
+  }
+});
+
 app.post("/create-payment-intent", async (req, res) => {
   try {
     const { price } = req.body;
@@ -302,11 +316,11 @@ app.post("/payments", async (req, res) => {
         $in: payment.cartIds.map((id) => new ObjectId(id)),
       },
     };
-    const deleteResult = await paymentsCollection.deleteMany(query);
+    const deleteResult = await cartsCollection.deleteMany(query);
     res.send({ paymentResult, deleteResult });
   } catch (error) {
-    console.log("Error posting payment intent data :", error);
-    res.status(500).send({ message: "payment intent post problem" });
+    console.log("Error posting payment saved data :", error);
+    res.status(500).send({ message: "payment saved post problem" });
   }
 });
 
