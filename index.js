@@ -274,7 +274,7 @@ app.delete("/carts/:id", async (req, res) => {
   }
 });
 
-// ***STRIPE PAYMENT API
+// ***PAYMENTS COLLECTION
 app.get("/payments/:email", verifyToken, async (req, res) => {
   try {
     const query = { email: req.params.email };
@@ -286,22 +286,6 @@ app.get("/payments/:email", verifyToken, async (req, res) => {
   } catch (error) {
     console.log("Error getting history payment intent data :", error);
     res.status(500).send({ message: "payment history get problem" });
-  }
-});
-
-app.post("/create-payment-intent", async (req, res) => {
-  try {
-    const { price } = req.body;
-    const paymentIntent = await stripe.paymentIntents.create({
-      amount: parseInt(price * 100),
-      currency: "usd",
-    });
-    res.send({
-      clientSecret: paymentIntent.client_secret,
-    });
-  } catch (error) {
-    console.log("Error posting payment intent data :", error);
-    res.status(500).send({ message: "payment intent post problem" });
   }
 });
 
@@ -322,6 +306,58 @@ app.post("/payments", async (req, res) => {
     console.log("Error posting payment saved data :", error);
     res.status(500).send({ message: "payment saved post problem" });
   }
+});
+
+app.post("/create-payment-intent", async (req, res) => {
+  try {
+    const { price } = req.body;
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount: parseInt(price * 100),
+      currency: "usd",
+    });
+    res.send({
+      clientSecret: paymentIntent.client_secret,
+    });
+  } catch (error) {
+    console.log("Error posting payment intent data :", error);
+    res.status(500).send({ message: "payment intent post problem" });
+  }
+});
+
+// ***STATS COLLECTION
+app.get("/stats/admin", async (req, res) => {
+  const usersCount = await usersCollection.estimatedDocumentCount();
+  const menusCount = await menusCollection.estimatedDocumentCount();
+  const paymentsCount = await paymentsCollection.estimatedDocumentCount();
+
+  // const paymentsInfo = await paymentsCollection.find().toArray();
+  // console.log(paymentsInfo);
+  // const revenue = paymentsInfo.reduce(
+  //   (total, payment) => total + payment.price,
+  //   0,
+  // );
+
+  const revenueResult = await paymentsCollection
+    .aggregate([
+      {
+        $group: {
+          _id: null,
+          totalRevenue: {
+            $sum: "$price",
+          },
+        },
+      },
+    ])
+    .toArray();
+
+  const revenue = revenueResult.length > 0 ? revenueResult[0].totalRevenue : 0;
+
+  res.send({
+    usersCount,
+    menusCount,
+    paymentsCount,
+    revenue,
+  });
 });
 
 // ===== STEP 9: Start everything =====
